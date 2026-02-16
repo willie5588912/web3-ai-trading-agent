@@ -33,6 +33,7 @@ sys.path.insert(0, root_dir)
 
 # Import the Uniswap V4 Swapper
 from uniswap_v4_swapper import UniswapV4Swapper
+from market_data_fetcher import MarketDataFetcher
 
 logging.basicConfig(
     level=logging.INFO,
@@ -185,6 +186,9 @@ class UniswapV4TradingAgent:
         # Small trade size
         self.small_eth_trade_size = 0.01  # 0.01 ETH per trade
         
+        # Initialize market data fetcher (CoinGecko, RSS, Fear & Greed, DefiLlama)
+        self.market_data_fetcher = MarketDataFetcher()
+
         # Log model information
         logger.info(f"Using model: {OLLAMA_MODEL if not USE_MLX_MODEL else MLX_BASE_MODEL} (via key: {MODEL_KEY})")
 
@@ -708,40 +712,56 @@ class UniswapV4TradingAgent:
         if not usdc_trade_viable:
             balance_constraints += "- WARNING: USDC balance is too low to execute USDC_TO_ETH trades\n"
         
+        # Fetch rich market context from external sources (CoinGecko, RSS, Fear & Greed, DefiLlama)
+        try:
+            external_market_context = self.market_data_fetcher.format_for_llm_prompt()
+        except Exception as e:
+            logger.warning(f"Failed to fetch external market data: {e}")
+            external_market_context = "(External market data unavailable)"
+
         # Prepare prompt for LLM
         prompt = f"""
-You are an advanced trading assistant for a Uniswap v4 ETH/USDC trading bot. Given the current market data and portfolio, determine if a trade should be executed.
+You are an advanced trading assistant for a Uniswap v4 ETH/USDC trading bot on Base chain. Analyze ALL the data below — on-chain pool data, external market data, news, sentiment, and on-chain metrics — to make an informed trading decision.
 
-Current Market Data:
-- ETH Price: ${market_data["eth_price"]:.2f}
-- Price Change (10 min): {market_data.get("price_change_pct_10m", 0.0):.2f}%
-- Trading Volume (10 min): {market_data.get("volume_eth_10m", 0.0):.4f} ETH / ${market_data.get("volume_usdc_10m", 0.0):.2f} USDC
-- Number of Swaps (10 min): {market_data.get("swap_count_10m", 0)}
+=== ON-CHAIN POOL DATA (Uniswap V4 ETH/USDC on Base) ===
+ETH Price (pool): ${market_data["eth_price"]:.2f}
+Price Change (10 min): {market_data.get("price_change_pct_10m", 0.0):.2f}%
+Trading Volume (10 min): {market_data.get("volume_eth_10m", 0.0):.4f} ETH / ${market_data.get("volume_usdc_10m", 0.0):.2f} USDC
+Number of Swaps (10 min): {market_data.get("swap_count_10m", 0)}
 
-Portfolio Status:
-- ETH Balance: {self.portfolio["ETH"]:.4f} ETH (${self.portfolio["ETH"] * market_data["eth_price"]:.2f})
-- USDC Balance: {self.portfolio["USDC"]:.2f} USDC
-- Total Value: ${portfolio_value:.2f}
-- Current ETH Allocation: {eth_allocation:.2f}%
-- Target ETH Allocation: {self.target_eth_allocation * 100:.2f}%
+{external_market_context}
+
+=== PORTFOLIO STATUS ===
+ETH Balance: {self.portfolio["ETH"]:.6f} ETH (${self.portfolio["ETH"] * market_data["eth_price"]:.2f})
+USDC Balance: {self.portfolio["USDC"]:.2f} USDC
+Total Value: ${portfolio_value:.2f}
+Current ETH Allocation: {eth_allocation:.2f}%
+Target ETH Allocation: {self.target_eth_allocation * 100:.2f}%
 
 {balance_constraints}
 
-Trade Constraints:
+=== TRADE CONSTRAINTS ===
 - Small trade size: {MIN_TRADE_SIZE_ETH}-0.05 ETH per trade
 - ETH_TO_USDC requires keeping at least {MIN_ETH_FOR_GAS} ETH for gas
 - USDC_TO_ETH requires at least {MIN_TRADE_SIZE_USDC} USDC
 - Avoid executing more than 1 ETH in a single trade
 
-Based on this information, decide whether to trade, in which direction, and what percentage of the balance to trade.
-You MUST consider the balance constraints above and only recommend trades that can be executed with the available balances.
+=== INSTRUCTIONS ===
+Analyze ALL the data above holistically. Consider:
+1. Is the market fearful or greedy? (Fear & Greed Index)
+2. Are there breaking news events that could move ETH price?
+3. Is Base chain TVL growing or shrinking? (bullish/bearish signal)
+4. What does the on-chain pool data show about recent trading activity?
+5. Given our small portfolio (~${portfolio_value:.0f}), is trading worth the gas cost?
+
+You MUST consider the balance constraints and only recommend trades that can be executed.
 
 Format your response exactly like this:
 TRADE: YES/NO
 DIRECTION: ETH_TO_USDC or USDC_TO_ETH
 PERCENTAGE: <number between 1-100>
 
-REASONING: <your detailed reasoning for the decision>
+REASONING: <your detailed reasoning incorporating market data, sentiment, news, and on-chain metrics>
 """
         
         try:

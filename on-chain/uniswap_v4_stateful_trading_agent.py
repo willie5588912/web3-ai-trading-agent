@@ -799,20 +799,31 @@ class UniswapV4StatefulTradingAgent(UniswapV4TradingAgent):
         historical_context = self._build_historical_context()
         performance_insights = self._analyze_trading_performance()
         market_insights = self._analyze_market_patterns()
-        
+
+        # Fetch external market data (CoinGecko, RSS news, Fear & Greed, DefiLlama)
+        external_market_context = ""
+        try:
+            external_market_context = self.market_data_fetcher.format_for_llm_prompt()
+        except Exception as e:
+            logger.warning(f"Failed to fetch external market data: {e}")
+
         # Check if we have enough history to include learning context
         # If context usage is already high, use simplified prompt
         if hasattr(self, 'last_context_usage') and self.last_context_usage.get('ratio', 0) > 0.7:
             # Use simplified prompt when context is getting full
-            user_query = f"""Given ETH price is ${market_data["eth_price"]:.2f} with volume of {market_data.get("volume_eth_10m", 0.0):.2f} and volatility of {volatility:.4f}, 
-recent price change of {price_change_ticks:.4f} ticks, and I currently hold {self.portfolio["ETH"]:.6f} ETH and {self.portfolio["USDC"]:.2f} USDC, 
+            user_query = f"""Given ETH price is ${market_data["eth_price"]:.2f} with volume of {market_data.get("volume_eth_10m", 0.0):.2f} and volatility of {volatility:.4f},
+recent price change of {price_change_ticks:.4f} ticks, and I currently hold {self.portfolio["ETH"]:.6f} ETH and {self.portfolio["USDC"]:.2f} USDC,
 what trading action should I take on Uniswap?
+
+{external_market_context}
 
 {historical_context}"""
         else:
             # Use full enhanced prompt when context allows
-            user_query = f"""Given ETH price is ${market_data["eth_price"]:.2f} with volume of {market_data.get("volume_eth_10m", 0.0):.2f} and volatility of {volatility:.4f}, 
+            user_query = f"""Given ETH price is ${market_data["eth_price"]:.2f} with volume of {market_data.get("volume_eth_10m", 0.0):.2f} and volatility of {volatility:.4f},
 recent price change of {price_change_ticks:.4f} ticks, and I currently hold {self.portfolio["ETH"]:.6f} ETH and {self.portfolio["USDC"]:.2f} USDC.
+
+{external_market_context}
 
 TRADING HISTORY & PERFORMANCE:
 {historical_context}
@@ -823,7 +834,7 @@ PERFORMANCE INSIGHTS:
 MARKET PATTERN ANALYSIS:
 {market_insights}
 
-Based on this historical data and performance analysis, what trading action should I take on Uniswap?"""
+Based on this historical data, external market context, and performance analysis, what trading action should I take on Uniswap?"""
 
         
         # Estimate token count for the prompt
@@ -860,7 +871,7 @@ Based on this historical data and performance analysis, what trading action shou
             # Get response from either MLX model or Ollama
             if USE_MLX_MODEL:
                 # Use the custom-trained MLX model
-                system_prompt = "You are a trading assistant that helps users make trading decisions based on market data. You first use chain-of-draft reasoning with short steps, then provide a clear trading action."
+                system_prompt = "You are an expert crypto trading assistant for ETH/USDC on Base chain (Uniswap V4). You analyze on-chain pool data, external market data (CoinGecko prices, news sentiment, Fear & Greed Index, DeFi TVL), and trading history to make informed decisions. Use chain-of-draft reasoning, then provide a clear trading action. Format your final recommendation EXACTLY as: RECOMMENDATION: APE IN [amount] USDC (to buy ETH), RECOMMENDATION: APE OUT [amount] ETH (to sell ETH), or RECOMMENDATION: APE NEUTRAL (to hold)."
                 full_prompt = f"{system_prompt}\n\n{user_query}"
                 
                 # Load the model if not already loaded
@@ -922,7 +933,7 @@ Based on this historical data and performance analysis, what trading action shou
                 try:
                     response = chat_fn(
                         messages=[
-                            {"role": "system", "content": "You are a trading assistant that helps users make trading decisions based on market data. You first use chain-of-draft reasoning with short steps, then provide a clear trading action."},
+                            {"role": "system", "content": "You are an expert crypto trading assistant for ETH/USDC on Base chain (Uniswap V4). You analyze on-chain pool data, external market data (CoinGecko prices, news sentiment, Fear & Greed Index, DeFi TVL), and trading history to make informed decisions. Use chain-of-draft reasoning, then provide a clear trading action. Format your final recommendation EXACTLY as: RECOMMENDATION: APE IN [amount] USDC (to buy ETH), RECOMMENDATION: APE OUT [amount] ETH (to sell ETH), or RECOMMENDATION: APE NEUTRAL (to hold)."},
                             {"role": "user", "content": user_query}
                         ],
                         timeout=90,
@@ -972,34 +983,40 @@ Based on this historical data and performance analysis, what trading action shou
             print(response_text)
             print("----------------------------")
             
-            # Extract trading decision - different parsing for different model types
-            if USE_MLX_MODEL or self.model_provider not in ('openrouter', 'anthropic'):
-                # Look for RECOMMENDATION pattern (MLX/Ollama format)
-                canary_match = re.search(r"RECOMMENDATION:\s+APE\s+(IN|OUT|NEUTRAL)(?:\s+([\d\.]+|part of|some)\s*(?:ETH)?)?", response_text)
-            else:
-                # Parse natural language responses from OpenRouter models (e.g., Grok-4)
+            # Extract trading decision - try RECOMMENDATION regex first for ALL providers
+            canary_match = re.search(r"RECOMMENDATION:\s+APE\s+(IN|OUT|NEUTRAL)(?:\s+([\d\.]+|part of|some)\s*(USDC|ETH)?)?", response_text, re.IGNORECASE)
+            amount_unit = None
+
+            if canary_match:
+                # Capture the unit (USDC/ETH) if present
+                amount_unit = canary_match.group(3).upper() if canary_match.group(3) else None
+                logger.info(f"Matched RECOMMENDATION regex: action={canary_match.group(1)}, amount={canary_match.group(2)}, unit={amount_unit}")
+            elif self.model_provider in ('openrouter', 'anthropic'):
+                # Fallback: parse natural language responses from cloud models
                 parsed_decision = self._parse_natural_language_trading_decision(response_text)
                 canary_match = parsed_decision
-            
+            else:
+                canary_match = None
+
             if canary_match:
                 action = canary_match.group(1).upper()
-                
+
                 # Get amount string if available
                 amount_str = canary_match.group(2) if len(canary_match.groups()) >= 2 else None
                 current_time = int(time.time())
-                
+
                 # Convert action to trade parameters
                 if action == "OUT":
                     trade_type = "ETH_TO_USDC"
-                    
+
                     # Determine amount based on the amount string
-                    amount = self._parse_trading_amount(amount_str, "ETH_TO_USDC")
-                    
+                    amount = self._parse_trading_amount(amount_str, "ETH_TO_USDC", unit=amount_unit)
+
                 elif action == "IN":
                     trade_type = "USDC_TO_ETH"
-                    
+
                     # Determine amount based on the amount string
-                    amount = self._parse_trading_amount(amount_str, "USDC_TO_ETH")
+                    amount = self._parse_trading_amount(amount_str, "USDC_TO_ETH", unit=amount_unit)
                     
                 else:  # NEUTRAL
                     # For NEUTRAL, don't trade
@@ -1201,10 +1218,15 @@ Based on this historical data and performance analysis, what trading action shou
         
         return MockMatch(action, amount_str)
     
-    def _parse_trading_amount(self, amount_str: str, trade_type: str) -> float:
+    def _parse_trading_amount(self, amount_str: str, trade_type: str, unit: str = None) -> float:
         """
         Parse trading amount from natural language text, handling various formats.
         Returns the amount in ETH regardless of trade direction.
+
+        Args:
+            amount_str: The amount string (e.g., "3.00", "5%", "small")
+            trade_type: "ETH_TO_USDC" or "USDC_TO_ETH"
+            unit: Explicit unit from parser ("USDC" or "ETH"), or None if unknown
         """
         try:
             if not amount_str:
@@ -1215,37 +1237,48 @@ Based on this historical data and performance analysis, what trading action shou
                     market_data = self.get_market_data()
                     usdc_amount = 0.02 * self.portfolio["USDC"]
                     return usdc_amount / market_data["eth_price"]
-            
+
             # Clean the amount string
             amount_clean = amount_str.strip().lower()
-            
+
             # Handle percentage amounts (e.g., "5%", "10%")
             if '%' in amount_clean:
                 percentage = float(amount_clean.replace('%', ''))
                 percentage_decimal = percentage / 100.0
-                
+
                 if trade_type == "ETH_TO_USDC":
                     return percentage_decimal * self.portfolio["ETH"]
                 else:  # USDC_TO_ETH
                     market_data = self.get_market_data()
                     usdc_amount = percentage_decimal * self.portfolio["USDC"]
                     return usdc_amount / market_data["eth_price"]
-            
+
             # Handle direct numeric amounts (e.g., "1.5", "0.1")
             if amount_clean.replace('.', '', 1).isdigit():
                 numeric_amount = float(amount_clean)
-                
-                # For ETH_TO_USDC, amount is already in ETH
+
+                # If explicit unit is USDC, always convert to ETH
+                if unit == "USDC":
+                    market_data = self.get_market_data()
+                    eth_amount = numeric_amount / market_data["eth_price"]
+                    logger.info(f"Parsed {numeric_amount} USDC -> {eth_amount:.6f} ETH at ${market_data['eth_price']:.2f}")
+                    return eth_amount
+
+                # If explicit unit is ETH, use directly
+                if unit == "ETH":
+                    return numeric_amount
+
+                # No explicit unit — use heuristics
                 if trade_type == "ETH_TO_USDC":
                     return numeric_amount
                 else:  # USDC_TO_ETH
-                    # Check if this looks like a USD amount (> 100) or ETH amount
-                    if numeric_amount > 100:
-                        # Treat as USDC amount, convert to ETH
+                    # Smart heuristic: if amount > available ETH, it's likely USDC
+                    if numeric_amount > self.portfolio["ETH"] * 2:
                         market_data = self.get_market_data()
-                        return numeric_amount / market_data["eth_price"]
+                        eth_amount = numeric_amount / market_data["eth_price"]
+                        logger.info(f"Inferred {numeric_amount} as USDC -> {eth_amount:.6f} ETH")
+                        return eth_amount
                     else:
-                        # Treat as ETH amount
                         return numeric_amount
             
             # Handle descriptive amounts
@@ -1544,10 +1577,19 @@ Based on this historical data and performance analysis, what trading action shou
         historical_context = self._build_historical_context()
         performance_insights = self._analyze_trading_performance()
         market_insights = self._analyze_market_patterns()
-        
+
+        # Fetch external market data
+        external_market_context = ""
+        try:
+            external_market_context = self.market_data_fetcher.format_for_llm_prompt()
+        except Exception as e:
+            logger.warning(f"Failed to fetch external market data for observation: {e}")
+
         # Prepare enhanced user query with learning context
-        user_query = f"""Given ETH price is ${market_data["eth_price"]:.2f} with volume of {market_data.get("volume_eth_10m", 0.0):.2f} and volatility of {volatility:.4f}, 
+        user_query = f"""Given ETH price is ${market_data["eth_price"]:.2f} with volume of {market_data.get("volume_eth_10m", 0.0):.2f} and volatility of {volatility:.4f},
 recent price change of {price_change_ticks:.4f} ticks, and I currently hold {self.portfolio["ETH"]:.6f} ETH and {self.portfolio["USDC"]:.2f} USDC.
+
+{external_market_context}
 
 TRADING HISTORY & PERFORMANCE:
 {historical_context}
@@ -1558,7 +1600,7 @@ PERFORMANCE INSIGHTS:
 MARKET PATTERN ANALYSIS:
 {market_insights}
 
-Based on this historical data and performance analysis, what trading action should I take on Uniswap?"""
+Based on this historical data, external market context, and performance analysis, what trading action should I take on Uniswap?"""
 
         
         # Estimate token count for the prompt
@@ -1589,7 +1631,7 @@ Based on this historical data and performance analysis, what trading action shou
             # Get response from either MLX model or Ollama
             if USE_MLX_MODEL:
                 # Use the custom-trained MLX model
-                system_prompt = "You are a trading assistant that helps users make trading decisions based on market data. You first use chain-of-draft reasoning with short steps, then provide a clear trading action."
+                system_prompt = "You are an expert crypto trading assistant for ETH/USDC on Base chain (Uniswap V4). You analyze on-chain pool data, external market data (CoinGecko prices, news sentiment, Fear & Greed Index, DeFi TVL), and trading history to make informed decisions. Use chain-of-draft reasoning, then provide a clear trading action. Format your final recommendation EXACTLY as: RECOMMENDATION: APE IN [amount] USDC (to buy ETH), RECOMMENDATION: APE OUT [amount] ETH (to sell ETH), or RECOMMENDATION: APE NEUTRAL (to hold)."
                 full_prompt = f"{system_prompt}\n\n{user_query}"
                 
                 # Load the model if not already loaded
@@ -1651,7 +1693,7 @@ Based on this historical data and performance analysis, what trading action shou
                 try:
                     response = chat_fn(
                         messages=[
-                            {"role": "system", "content": "You are a trading assistant that helps users make trading decisions based on market data. You first use chain-of-draft reasoning with short steps, then provide a clear trading action."},
+                            {"role": "system", "content": "You are an expert crypto trading assistant for ETH/USDC on Base chain (Uniswap V4). You analyze on-chain pool data, external market data (CoinGecko prices, news sentiment, Fear & Greed Index, DeFi TVL), and trading history to make informed decisions. Use chain-of-draft reasoning, then provide a clear trading action. Format your final recommendation EXACTLY as: RECOMMENDATION: APE IN [amount] USDC (to buy ETH), RECOMMENDATION: APE OUT [amount] ETH (to sell ETH), or RECOMMENDATION: APE NEUTRAL (to hold)."},
                             {"role": "user", "content": user_query}
                         ],
                         timeout=90,
@@ -1708,54 +1750,38 @@ Based on this historical data and performance analysis, what trading action shou
             print(response_text)
             print("----------------------------")
             
-            # Extract trading decision - different parsing for different model types (observation mode)
-            if USE_MLX_MODEL or self.model_provider not in ('openrouter', 'anthropic'):
-                # Look for RECOMMENDATION pattern (MLX/Ollama format)
-                canary_match = re.search(r"RECOMMENDATION:\s+APE\s+(IN|OUT|NEUTRAL)(?:\s+([\d\.]+|part of|some)\s*(?:ETH)?)?", response_text)
-            else:
-                # Parse natural language responses from OpenRouter models (e.g., Grok-4)
+            # Extract trading decision - try RECOMMENDATION regex first for ALL providers (observation mode)
+            canary_match = re.search(r"RECOMMENDATION:\s+APE\s+(IN|OUT|NEUTRAL)(?:\s+([\d\.]+|part of|some)\s*(USDC|ETH)?)?", response_text, re.IGNORECASE)
+            amount_unit = None
+
+            if canary_match:
+                amount_unit = canary_match.group(3).upper() if canary_match.group(3) else None
+                logger.info(f"Matched RECOMMENDATION regex (observe): action={canary_match.group(1)}, amount={canary_match.group(2)}, unit={amount_unit}")
+            elif self.model_provider in ('openrouter', 'anthropic'):
                 parsed_decision = self._parse_natural_language_trading_decision(response_text)
                 canary_match = parsed_decision
-            
+            else:
+                canary_match = None
+
             if canary_match:
                 action = canary_match.group(1).upper()
-                
+
                 # Get amount string if available
                 amount_str = canary_match.group(2) if len(canary_match.groups()) >= 2 else None
                 current_time = int(time.time())
-                
+
                 # Convert action to trade parameters
                 if action == "OUT":
                     trade_type = "ETH_TO_USDC"
-                    
+
                     # Determine amount based on the amount string
-                    if amount_str and amount_str.replace('.', '', 1).isdigit():
-                        # If it's a numeric value like "0.2"
-                        amount = float(amount_str)
-                    elif amount_str and "part of" in amount_str:
-                        # If it's "part of ETH"
-                        amount = 0.2 * self.portfolio["ETH"]  # Use 20% as default for "part of"
-                    else:
-                        # Default amount if not specified
-                        amount = 0.2 * self.portfolio["ETH"]
-                    
+                    amount = self._parse_trading_amount(amount_str, "ETH_TO_USDC", unit=amount_unit)
+
                 elif action == "IN":
                     trade_type = "USDC_TO_ETH"
-                    
+
                     # Determine amount based on the amount string
-                    market_data = self.get_market_data()
-                    if amount_str and amount_str.replace('.', '', 1).isdigit():
-                        # If it's a numeric value like "0.2"
-                        usdc_amount = float(amount_str) * market_data["eth_price"]
-                        amount = usdc_amount / market_data["eth_price"]
-                    elif amount_str and "some" in amount_str:
-                        # If it's "some ETH"
-                        usdc_amount = 0.2 * self.portfolio["USDC"]
-                        amount = usdc_amount / market_data["eth_price"]
-                    else:
-                        # Default amount if not specified
-                        usdc_amount = 0.2 * self.portfolio["USDC"]
-                        amount = usdc_amount / market_data["eth_price"]
+                    amount = self._parse_trading_amount(amount_str, "USDC_TO_ETH", unit=amount_unit)
                     
                 else:  # NEUTRAL
                     # For NEUTRAL, don't trade
@@ -1869,10 +1895,20 @@ Based on this historical data and performance analysis, what trading action shou
         # Calculate recent price change in ticks (scaled to match training data format)
         price_change_ticks = market_data.get("price_change_pct_10m", 0.0) * 10
         
+        # Fetch external market data
+        external_market_context = ""
+        try:
+            external_market_context = self.market_data_fetcher.format_for_llm_prompt()
+        except Exception as e:
+            logger.warning(f"Failed to fetch external market data for strategy generation: {e}")
+
         # Prepare user query in the format of the trading data
-        user_query = f"""Given ETH price is ${market_data["eth_price"]:.2f} with volume of {market_data.get("volume_eth_10m", 0.0):.2f} and volatility of {volatility:.4f}, 
-        recent price change of {price_change_ticks:.4f} ticks, and I currently hold {self.portfolio["ETH"]:.6f} ETH and {self.portfolio["USDC"]:.2f} USDC, 
-        what trading action should I take on Uniswap?"""
+        user_query = f"""Given ETH price is ${market_data["eth_price"]:.2f} with volume of {market_data.get("volume_eth_10m", 0.0):.2f} and volatility of {volatility:.4f},
+recent price change of {price_change_ticks:.4f} ticks, and I currently hold {self.portfolio["ETH"]:.6f} ETH and {self.portfolio["USDC"]:.2f} USDC.
+
+{external_market_context}
+
+What trading action should I take on Uniswap?"""
 
         
         logger.info(f"Generating initial strategy based on {observation_count} observations")
@@ -1891,7 +1927,7 @@ Based on this historical data and performance analysis, what trading action shou
                         messages=[
                             {
                                 "role": "system",
-                                "content": "You are a trading assistant that helps users make trading decisions based on market data. You first use chain-of-draft reasoning with short steps, then provide a clear trading action.",
+                                "content": "You are an expert crypto trading assistant for ETH/USDC on Base chain (Uniswap V4). You analyze on-chain pool data, external market data (CoinGecko prices, news sentiment, Fear & Greed Index, DeFi TVL), and trading history to make informed decisions. Use chain-of-draft reasoning, then provide a clear trading action. Format your final recommendation EXACTLY as: RECOMMENDATION: APE IN [amount] USDC (to buy ETH), RECOMMENDATION: APE OUT [amount] ETH (to sell ETH), or RECOMMENDATION: APE NEUTRAL (to hold).",
                             },
                             {
                                 "role": "user",
@@ -1919,7 +1955,7 @@ Based on this historical data and performance analysis, what trading action shou
                         messages=[
                             {
                                 "role": "system",
-                                "content": "You are a trading assistant that helps users make trading decisions based on market data. You first use chain-of-draft reasoning with short steps, then provide a clear trading action.",
+                                "content": "You are an expert crypto trading assistant for ETH/USDC on Base chain (Uniswap V4). You analyze on-chain pool data, external market data (CoinGecko prices, news sentiment, Fear & Greed Index, DeFi TVL), and trading history to make informed decisions. Use chain-of-draft reasoning, then provide a clear trading action. Format your final recommendation EXACTLY as: RECOMMENDATION: APE IN [amount] USDC (to buy ETH), RECOMMENDATION: APE OUT [amount] ETH (to sell ETH), or RECOMMENDATION: APE NEUTRAL (to hold).",
                             },
                             {
                                 "role": "user",

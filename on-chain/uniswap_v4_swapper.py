@@ -186,9 +186,44 @@ class UniswapV4Swapper:
         self.state_view_cs = Web3.to_checksum_address(self.state_view)
         self.pool_manager_cs = Web3.to_checksum_address(self.pool_manager)
         
+        # Permit2 contract address (same on all chains)
+        self.permit2_address = Web3.to_checksum_address("0x000000000022D473030F116dDEE9F6B43aC78BA3")
+
+        # Permit2 ABI (minimal — approve + allowance)
+        self.permit2_abi = [
+            {
+                "inputs": [
+                    {"internalType": "address", "name": "token", "type": "address"},
+                    {"internalType": "address", "name": "spender", "type": "address"},
+                    {"internalType": "uint160", "name": "amount", "type": "uint160"},
+                    {"internalType": "uint48", "name": "expiration", "type": "uint48"}
+                ],
+                "name": "approve",
+                "outputs": [],
+                "stateMutability": "nonpayable",
+                "type": "function"
+            },
+            {
+                "inputs": [
+                    {"internalType": "address", "name": "", "type": "address"},
+                    {"internalType": "address", "name": "", "type": "address"},
+                    {"internalType": "address", "name": "", "type": "address"}
+                ],
+                "name": "allowance",
+                "outputs": [
+                    {"internalType": "uint160", "name": "amount", "type": "uint160"},
+                    {"internalType": "uint48", "name": "expiration", "type": "uint48"},
+                    {"internalType": "uint48", "name": "nonce", "type": "uint48"}
+                ],
+                "stateMutability": "view",
+                "type": "function"
+            }
+        ]
+
         # Initialize contracts
         self.usdc_contract = w3.eth.contract(address=self.usdc_address_cs, abi=ERC20_ABI)
-        
+        self.permit2_contract = w3.eth.contract(address=self.permit2_address, abi=self.permit2_abi)
+
         # Setup Universal Router Codec
         self.codec = RouterCodec(w3)
         
@@ -322,7 +357,7 @@ class UniswapV4Swapper:
                     self.address,
                     amount_in,
                     ur_address=self.universal_router_cs,
-                    block_identifier=self.w3.eth.block_number
+                    block_identifier='latest'
                 )
             )
             
@@ -430,71 +465,78 @@ class UniswapV4Swapper:
             min_eth_out = estimated_eth_out * (1 - slippage)
             min_eth_out_wei = Wei(int(min_eth_out * 10**18))
             
-            # Check and set allowance for USDC if needed
+            # Set up Permit2 approvals for USDC (Universal Router uses Permit2 for token transfers)
+            import time as _time
             try:
-                current_allowance = self.usdc_contract.functions.allowance(self.address, self.universal_router_cs).call()
-                if current_allowance < amount_in:
-                    logger.info(f"Setting USDC allowance for Universal Router. Current: {current_allowance}, Needed: {amount_in}")
-                    
-                    # First, reset allowance to 0 if it's low but not zero
-                    if 0 < current_allowance < amount_in:
-                        try:
-                            logger.info("Resetting existing allowance to 0 first")
-                            reset_approve_txn = self.usdc_contract.functions.approve(
-                                self.universal_router_cs,
-                                0  # Reset to zero
-                            ).build_transaction({
-                                'from': self.address,
-                                'nonce': self.w3.eth.get_transaction_count(self.address),
-                                'gas': 100000,
-                                'gasPrice': self.w3.eth.gas_price
-                            })
-                            
-                            # Sign and send reset transaction
-                            signed_reset_txn = self.w3.eth.account.sign_transaction(reset_approve_txn, self.account.key)
-                            reset_tx_hash = self.w3.eth.send_raw_transaction(signed_reset_txn.rawTransaction)
-                            logger.info(f"Reset allowance transaction sent: {self.w3.to_hex(reset_tx_hash)}")
-                            reset_receipt = self.w3.eth.wait_for_transaction_receipt(reset_tx_hash)
-                            if reset_receipt['status'] != 1:
-                                logger.warning("Reset allowance transaction failed, continuing with new approval anyway")
-                        except Exception as e:
-                            logger.warning(f"Error resetting allowance: {e}, continuing with new approval")
-                            
-                    # Set allowance - use exact amount instead of unlimited approval
+                nonce = self.w3.eth.get_transaction_count(self.address)
+
+                # Step 1: ERC20 approve USDC to Permit2 contract (if needed)
+                erc20_allowance = self.usdc_contract.functions.allowance(self.address, self.permit2_address).call()
+                if erc20_allowance < amount_in:
+                    logger.info(f"Approving USDC to Permit2. Current ERC20 allowance: {erc20_allowance}, Needed: {amount_in}")
+                    # Use max approval to Permit2 (standard practice — Permit2 manages fine-grained control)
+                    max_uint256 = 2**256 - 1
                     approve_txn = self.usdc_contract.functions.approve(
-                        self.universal_router_cs,
-                        amount_in  # Using exact amount for better security
+                        self.permit2_address,
+                        max_uint256
                     ).build_transaction({
                         'from': self.address,
-                        'nonce': self.w3.eth.get_transaction_count(self.address),
+                        'nonce': nonce,
                         'gas': 100000,
-                        'gasPrice': self.w3.eth.gas_price
+                        'gasPrice': self.w3.eth.gas_price,
+                        'chainId': self.w3.eth.chain_id,
                     })
-                    
-                    # Sign and send approval transaction
                     signed_txn = self.w3.eth.account.sign_transaction(approve_txn, self.account.key)
-                    
-                    # Get the raw transaction bytes (handle both attribute names)
                     raw_tx = getattr(signed_txn, 'rawTransaction', None) or getattr(signed_txn, 'raw_transaction', None)
-                    if not raw_tx:
-                        raise Exception("Could not find raw transaction data")
-                    
-                    # Send transaction
                     tx_hash = self.w3.eth.send_raw_transaction(raw_tx)
-                    logger.info(f"Approval transaction sent: {self.w3.to_hex(tx_hash)}")
+                    logger.info(f"USDC->Permit2 approval sent: {self.w3.to_hex(tx_hash)}")
                     receipt = self.w3.eth.wait_for_transaction_receipt(tx_hash)
                     if receipt['status'] != 1:
-                        raise Exception("Approval transaction failed!")
-                    logger.info("Approval successful!")
-                    
-                    # Verify new allowance
-                    new_allowance = self.usdc_contract.functions.allowance(self.address, self.universal_router_cs).call()
-                    logger.info(f"New allowance set: {new_allowance} (needed: {amount_in})")
-                    if new_allowance < amount_in:
-                        raise Exception(f"Allowance ({new_allowance}) still less than required ({amount_in})")
+                        raise Exception("ERC20 approval to Permit2 failed!")
+                    logger.info("USDC approved to Permit2 successfully")
+                    nonce += 1
+                else:
+                    logger.info(f"USDC already approved to Permit2 (allowance: {erc20_allowance})")
+
+                # Step 2: Grant Universal Router allowance via Permit2.approve()
+                p2_amount, p2_expiration, p2_nonce = self.permit2_contract.functions.allowance(
+                    self.address, self.usdc_address_cs, self.universal_router_cs
+                ).call()
+                current_time = int(_time.time())
+
+                if p2_amount < amount_in or p2_expiration < current_time:
+                    logger.info(f"Setting Permit2 allowance for Universal Router. Current: {p2_amount}, Exp: {p2_expiration}, Needed: {amount_in}")
+                    # Set expiration to 30 days from now
+                    new_expiration = current_time + (30 * 24 * 60 * 60)
+                    # Use uint160 max for amount (Permit2 uses uint160, not uint256)
+                    permit2_amount = 2**160 - 1
+
+                    permit2_approve_txn = self.permit2_contract.functions.approve(
+                        self.usdc_address_cs,
+                        self.universal_router_cs,
+                        permit2_amount,
+                        new_expiration
+                    ).build_transaction({
+                        'from': self.address,
+                        'nonce': nonce,
+                        'gas': 100000,
+                        'gasPrice': self.w3.eth.gas_price,
+                        'chainId': self.w3.eth.chain_id,
+                    })
+                    signed_txn = self.w3.eth.account.sign_transaction(permit2_approve_txn, self.account.key)
+                    raw_tx = getattr(signed_txn, 'rawTransaction', None) or getattr(signed_txn, 'raw_transaction', None)
+                    tx_hash = self.w3.eth.send_raw_transaction(raw_tx)
+                    logger.info(f"Permit2->UR approval sent: {self.w3.to_hex(tx_hash)}")
+                    receipt = self.w3.eth.wait_for_transaction_receipt(tx_hash)
+                    if receipt['status'] != 1:
+                        raise Exception("Permit2 approval to Universal Router failed!")
+                    logger.info("Permit2 allowance for Universal Router set successfully")
+                    _time.sleep(2)  # Wait for RPC to reflect the new Permit2 allowance
+                else:
+                    logger.info(f"Permit2 allowance already sufficient (amount: {p2_amount}, expires: {p2_expiration})")
             except Exception as e:
-                logger.error(f"Error setting USDC allowance: {e}")
-                return {"success": False, "error": f"Failed to set USDC allowance: {str(e)}"}
+                logger.error(f"Error setting Permit2 approvals: {e}")
+                return {"success": False, "error": f"Failed to set Permit2 approvals: {str(e)}"}
             
             # Get current tick from state view to help set bounds
             try:
@@ -534,7 +576,7 @@ class UniswapV4Swapper:
                         self.address,
                         Wei(0),  # No ETH value needed for USDC -> ETH swap
                         ur_address=self.universal_router_cs,
-                        block_identifier=self.w3.eth.block_number
+                        block_identifier='latest'
                     )
                 )
                 

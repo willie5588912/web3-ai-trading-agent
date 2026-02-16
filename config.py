@@ -57,6 +57,11 @@ AVAILABLE_MODELS = {
         'context_capacity': 200000,
         'provider': 'anthropic'
     },
+    'claude-opus': {
+        'model': 'claude-opus-4-6',
+        'context_capacity': 200000,
+        'provider': 'anthropic'
+    },
     'qwen3b': {
         'model': 'qwen2.5:3b',
         'context_capacity': 32768,
@@ -69,8 +74,8 @@ AVAILABLE_MODELS = {
     },
 }
 
-# Model key — default to Claude Haiku (fast + cheap, good for 10s trading intervals)
-MODEL_KEY = "claude-haiku"
+# Model key — default to Claude Opus (smartest model for informed trading decisions)
+MODEL_KEY = "claude-opus"
 
 OLLAMA_MODEL = AVAILABLE_MODELS[MODEL_KEY]['model']
 OLLAMA_URL = "http://localhost:11434"
@@ -175,3 +180,14 @@ QUICK_TEST_GAN_CONFIG = {
 QUICK_TEST_MODE = False  # Set to True to enable quick test mode by default
 
 OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "")
+
+# Aerodrome DEX on Base (largest DEX on Base, ~60% of volume)
+# https://aerodrome.finance
+AERODROME_ROUTER = "0xcF77a3Ba9A5CA399B7c97c74d54e5b1Beb874E43"
+AERODROME_FACTORY = "0x420dd381b31aef6683db6b902084cb0ffece40da"
+
+# Cross-DEX Arbitrage parameters
+ARB_MIN_SPREAD_BPS = 40       # Minimum spread in basis points (0.40%) to trigger arb
+ARB_MAX_TRADE_ETH = 0.005     # Max ETH per arb trade (risk limit)
+ARB_CHECK_INTERVAL = 2        # Seconds between price checks (match Base block time)
+ARB_SLIPPAGE_BPS = 10         # 0.10% slippage tolerance per leg

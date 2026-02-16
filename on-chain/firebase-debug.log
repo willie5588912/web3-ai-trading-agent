@@ -1,0 +1,84 @@
+[debug] [2026-02-16T13:55:28.558Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:28.559Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:28.559Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:28.559Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:28.576Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:28.576Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:28.581Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:28.581Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:28.582Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:28.582Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:28.582Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:28.582Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:28.583Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:28.583Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:30.704Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:30.705Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:30.705Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:30.705Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:30.715Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:30.715Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:30.721Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:30.721Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:30.721Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:30.721Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:30.723Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:30.723Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:30.723Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:30.723Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:35.184Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:35.185Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:35.185Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:35.190Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:35.199Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:35.200Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:35.205Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:35.205Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:35.206Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:35.206Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:35.207Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:35.207Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:35.207Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:35.207Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:36.906Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:36.906Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:36.907Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:36.907Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:36.914Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:36.914Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:36.918Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:36.918Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:36.918Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:36.919Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:36.920Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:36.920Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:36.920Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:36.920Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:43.766Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:43.768Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:43.768Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:43.768Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:43.779Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:43.779Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:43.784Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:43.784Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:43.784Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:43.784Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:43.785Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:43.785Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:43.785Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:43.785Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:45.859Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:45.861Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:45.862Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:45.862Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:45.886Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:45.886Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:45.901Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:45.901Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:45.902Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:45.902Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:45.904Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:45.905Z] > authorizing via signed-in user (mis@baoyan.org.tw)
+[debug] [2026-02-16T13:55:45.907Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-02-16T13:55:45.907Z] > authorizing via signed-in user (mis@baoyan.org.tw)
