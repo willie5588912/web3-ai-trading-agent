@@ -333,7 +333,7 @@ if current_allowance < amount_in:
     print("Setting USDC allowance for Universal Router...")
     approve_txn = usdc_contract.functions.approve(
         UNIVERSAL_ROUTER_CS,
-        2**256 - 1  # Max allowance
+        amount_in  # Approve only the exact amount needed
     ).build_transaction({
         'from': account.address,
         'nonce': w3.eth.get_transaction_count(account.address),
@@ -417,9 +417,23 @@ try:
     if not isinstance(amount_in, int):
         amount_in = int(amount_in)
     amount_in = Wei(amount_in)
-    
+
     print(f"Building transaction with amount_in: {amount_in} wei ({amount_in / 10**6:.6f} USDC)")
-    
+
+    # Calculate slippage-protected minimum output
+    SLIPPAGE_TOLERANCE = 0.01  # 1% slippage tolerance
+    try:
+        state_view_for_slippage = w3.eth.contract(address=STATE_VIEW_CS, abi=STATE_VIEW_ABI)
+        slot0 = state_view_for_slippage.functions.getSlot0(f"0x{calculated_pool_id}").call()
+        sqrt_price_x96_val = slot0[0]
+        eth_price_usdc = (sqrt_price_x96_val / (2**96)) ** 2 / (10 ** (USDC_DECIMALS - ETH_DECIMALS))
+        estimated_eth_out = float(amount_in / 10**USDC_DECIMALS) / eth_price_usdc
+        amount_out_min = Wei(int(estimated_eth_out * (1 - SLIPPAGE_TOLERANCE) * 10**ETH_DECIMALS))
+        print(f"Estimated output: {estimated_eth_out:.10f} ETH, min accepted (1% slippage): {amount_out_min / 10**ETH_DECIMALS:.10f} ETH")
+    except Exception as e:
+        print(f"Warning: Could not calculate slippage protection, using 0: {e}")
+        amount_out_min = Wei(0)
+
     # We'll use swap_exact_in_single for a direct USDC to ETH swap
     transaction_params = (
         codec
@@ -430,7 +444,7 @@ try:
             pool_key=eth_usdc_pool_key,
             zero_for_one=False,  # USDC to ETH (token1 to token0)
             amount_in=amount_in,
-            amount_out_min=Wei(0),  # Setting min amount to 0 - in production set a reasonable slippage
+            amount_out_min=amount_out_min,
         )
         .take_all(ETH_ADDRESS_CS, Wei(0))
         .settle_all(USDC_ADDRESS_CS, amount_in)

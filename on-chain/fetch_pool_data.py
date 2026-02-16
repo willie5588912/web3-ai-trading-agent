@@ -139,7 +139,7 @@ if __name__ == "__main__":
             print("1. Check your config.py file for correct contract addresses")
             print("2. Verify that ETH-USDC pool exists on Base mainnet")
             print("3. Ensure your RPC endpoint for Base is working")
-            print(f"   Current RPC URL: {config.BASE_RPC_URL}")
+            print(f"   Current RPC URL: {config.BASE_RPC_URL.split('/')[2] if '/' in config.BASE_RPC_URL else '(configured)'}")
         sys.exit(1)
     
     # Display only the minimal output

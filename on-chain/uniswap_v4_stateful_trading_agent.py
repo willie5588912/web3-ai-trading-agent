@@ -29,12 +29,12 @@ sys.path.insert(0, mlx_lm_path)
 
 from uniswap_v4_stateless_trading_agent import UniswapV4TradingAgent
 from config import (
-    OLLAMA_MODEL, 
+    OLLAMA_MODEL,
     MODEL_KEY,
-    MIN_STRATEGY_DURATION, 
-    MAX_STRATEGY_DURATION, 
-    get_context_capacity, 
-    CONTEXT_WARNING_THRESHOLD, 
+    MIN_STRATEGY_DURATION,
+    MAX_STRATEGY_DURATION,
+    get_context_capacity,
+    CONTEXT_WARNING_THRESHOLD,
     SUMMARIZATION_COOLDOWN,
     DEFAULT_ETH_ALLOCATION,
     USE_MLX_MODEL,
@@ -42,6 +42,7 @@ from config import (
     MLX_ADAPTER_PATH,
     AVAILABLE_MODELS,
     OPENROUTER_API_KEY,
+    ANTHROPIC_API_KEY,
     USE_FORK
 )
 
@@ -242,27 +243,60 @@ class UniswapV4StatefulTradingAgent(UniswapV4TradingAgent):
                 except Exception as e:
                     logger.error(f"Error loading MLX base model: {str(e)}")
                     return False
+        elif self.model_provider == 'anthropic':
+            try:
+                logger.info(f"Initializing Anthropic client for {self.model_name}")
+                start_time = time.time()
+
+                try:
+                    import anthropic
+                except ImportError:
+                    logger.error("Anthropic library not found. Install with: pip install anthropic")
+                    return False
+
+                self.anthropic_client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
+                logger.info(f"Anthropic client initialized in {time.time() - start_time:.2f} seconds")
+
+                # Test connection
+                logger.info(f"Testing Anthropic connection...")
+                test_start = time.time()
+                try:
+                    response = self.anthropic_client.messages.create(
+                        model=self.model_name,
+                        max_tokens=10,
+                        messages=[{"role": "user", "content": "Hello"}]
+                    )
+                    logger.info(f"Anthropic connection test successful in {time.time() - test_start:.2f} seconds")
+                    self._add_anthropic_chat_method()
+                    return True
+                except Exception as e:
+                    logger.error(f"Error testing Anthropic connection: {e}")
+                    return False
+
+            except Exception as e:
+                logger.error(f"Error initializing Anthropic client: {e}")
+                return False
         elif self.model_provider == 'openrouter':
             try:
                 # Initialize OpenRouter client
                 logger.info(f"Initializing OpenRouter client for {self.model_name}")
                 start_time = time.time()
-                
+
                 # Import OpenAI client for OpenRouter API compatibility
                 try:
                     from openai import OpenAI
                 except ImportError:
                     logger.error("OpenAI library not found. Install with: pip install openai")
                     return False
-                
+
                 # Initialize OpenRouter client
                 self.openrouter_client = OpenAI(
                     base_url="https://openrouter.ai/api/v1",
                     api_key=OPENROUTER_API_KEY,
                 )
-                
+
                 logger.info(f"OpenRouter client initialized in {time.time() - start_time:.2f} seconds")
-                
+
                 # Test connection with a lightweight request
                 logger.info(f"Testing OpenRouter connection...")
                 test_start = time.time()
@@ -277,15 +311,15 @@ class UniswapV4StatefulTradingAgent(UniswapV4TradingAgent):
                         timeout=15
                     )
                     logger.info(f"OpenRouter connection test successful in {time.time() - test_start:.2f} seconds")
-                    
+
                     # Add OpenRouter chat method
                     self._add_openrouter_chat_method()
-                    
+
                     return True
                 except Exception as e:
                     logger.error(f"Error testing OpenRouter connection: {e}")
                     return False
-                    
+
             except Exception as e:
                 logger.error(f"Error initializing OpenRouter client: {e}")
                 return False
@@ -433,6 +467,47 @@ class UniswapV4StatefulTradingAgent(UniswapV4TradingAgent):
         
         # Add the method to self
         self.chat_with_openrouter = chat_with_openrouter
+
+    def _add_anthropic_chat_method(self):
+        """Add Anthropic Claude chat method"""
+        def chat_with_anthropic(messages, timeout=30, max_tokens=2000, temperature=0.6):
+            """Call Anthropic Claude API with timeout protection"""
+            try:
+                # Anthropic API uses a separate system parameter, not a system message
+                system_msg = ""
+                user_messages = []
+                for msg in messages:
+                    if msg["role"] == "system":
+                        system_msg = msg["content"]
+                    else:
+                        user_messages.append(msg)
+
+                kwargs = {
+                    "model": self.model_name,
+                    "max_tokens": max_tokens,
+                    "temperature": temperature,
+                    "messages": user_messages,
+                }
+                if system_msg:
+                    kwargs["system"] = system_msg
+
+                response = self.anthropic_client.messages.create(**kwargs)
+                return {
+                    "message": {
+                        "role": "assistant",
+                        "content": response.content[0].text
+                    }
+                }
+            except Exception as e:
+                logger.warning(f"Anthropic chat error: {e}")
+                return {
+                    "message": {
+                        "role": "assistant",
+                        "content": "I'm sorry, but I wasn't able to generate a response. Please try again."
+                    }
+                }
+
+        self.chat_with_anthropic = chat_with_anthropic
 
     def update_context(self, market_data: Dict):
         """Update trading context with new market data"""
@@ -730,14 +805,14 @@ class UniswapV4StatefulTradingAgent(UniswapV4TradingAgent):
         if hasattr(self, 'last_context_usage') and self.last_context_usage.get('ratio', 0) > 0.7:
             # Use simplified prompt when context is getting full
             user_query = f"""Given ETH price is ${market_data["eth_price"]:.2f} with volume of {market_data.get("volume_eth_10m", 0.0):.2f} and volatility of {volatility:.4f}, 
-recent price change of {price_change_ticks:.4f} ticks, and I currently hold {self.portfolio["ETH"]:.1f} ETH and {self.portfolio["USDC"]:.0f} USDC, 
+recent price change of {price_change_ticks:.4f} ticks, and I currently hold {self.portfolio["ETH"]:.6f} ETH and {self.portfolio["USDC"]:.2f} USDC, 
 what trading action should I take on Uniswap?
 
 {historical_context}"""
         else:
             # Use full enhanced prompt when context allows
             user_query = f"""Given ETH price is ${market_data["eth_price"]:.2f} with volume of {market_data.get("volume_eth_10m", 0.0):.2f} and volatility of {volatility:.4f}, 
-recent price change of {price_change_ticks:.4f} ticks, and I currently hold {self.portfolio["ETH"]:.1f} ETH and {self.portfolio["USDC"]:.0f} USDC.
+recent price change of {price_change_ticks:.4f} ticks, and I currently hold {self.portfolio["ETH"]:.6f} ETH and {self.portfolio["USDC"]:.2f} USDC.
 
 TRADING HISTORY & PERFORMANCE:
 {historical_context}
@@ -840,26 +915,25 @@ Based on this historical data and performance analysis, what trading action shou
                 else:
                     response_text = str(results)
                 logger.info(f"MLX Model Response: {response_text}")
-            elif self.model_provider == 'openrouter':
-                # Call OpenRouter API
+            elif self.model_provider in ('openrouter', 'anthropic'):
+                # Call cloud LLM API (OpenRouter or Anthropic)
                 start_time = time.time()
+                chat_fn = self.chat_with_anthropic if self.model_provider == 'anthropic' else self.chat_with_openrouter
                 try:
-                    response = self.chat_with_openrouter(
+                    response = chat_fn(
                         messages=[
                             {"role": "system", "content": "You are a trading assistant that helps users make trading decisions based on market data. You first use chain-of-draft reasoning with short steps, then provide a clear trading action."},
                             {"role": "user", "content": user_query}
                         ],
-                        timeout=90,  # 90 second timeout for trading decisions
-                        max_tokens=2000,  # 2000 for OpenRouter Grok-4; 500 is suggested for fine-tuned custom chain-of-draft models
+                        timeout=90,
+                        max_tokens=2000,
                         temperature=0.6
                     )
-                    
+
                     response_text = response.get("message", {}).get("content", "")
-                    
-                    # Note: Don't truncate OpenRouter responses - they don't use RECOMMENDATION format
-                    logger.info(f"OpenRouter response received in {time.time() - start_time:.2f} seconds")
+                    logger.info(f"{self.model_provider} response received in {time.time() - start_time:.2f} seconds")
                 except Exception as e:
-                    logger.error(f"Error getting OpenRouter response: {e}")
+                    logger.error(f"Error getting {self.model_provider} response: {e}")
                     response_text = "ERROR: Model response timed out"
             else:
                 # Call Ollama with timeout protection for regular trading decisions
@@ -899,7 +973,7 @@ Based on this historical data and performance analysis, what trading action shou
             print("----------------------------")
             
             # Extract trading decision - different parsing for different model types
-            if USE_MLX_MODEL or self.model_provider != 'openrouter':
+            if USE_MLX_MODEL or self.model_provider not in ('openrouter', 'anthropic'):
                 # Look for RECOMMENDATION pattern (MLX/Ollama format)
                 canary_match = re.search(r"RECOMMENDATION:\s+APE\s+(IN|OUT|NEUTRAL)(?:\s+([\d\.]+|part of|some)\s*(?:ETH)?)?", response_text)
             else:
@@ -1398,7 +1472,7 @@ Based on this historical data and performance analysis, what trading action shou
             cycle_count += 1
             
             # Process decision but don't execute trade
-            if hasattr(self, 'ollama_client') or hasattr(self, 'openrouter_client') or USE_MLX_MODEL:
+            if hasattr(self, 'ollama_client') or hasattr(self, 'openrouter_client') or hasattr(self, 'anthropic_client') or USE_MLX_MODEL:
                 # Run LLM decision making without executing trades
                 self.make_llm_trading_decision_observe_only()
             
@@ -1473,7 +1547,7 @@ Based on this historical data and performance analysis, what trading action shou
         
         # Prepare enhanced user query with learning context
         user_query = f"""Given ETH price is ${market_data["eth_price"]:.2f} with volume of {market_data.get("volume_eth_10m", 0.0):.2f} and volatility of {volatility:.4f}, 
-recent price change of {price_change_ticks:.4f} ticks, and I currently hold {self.portfolio["ETH"]:.1f} ETH and {self.portfolio["USDC"]:.0f} USDC.
+recent price change of {price_change_ticks:.4f} ticks, and I currently hold {self.portfolio["ETH"]:.6f} ETH and {self.portfolio["USDC"]:.2f} USDC.
 
 TRADING HISTORY & PERFORMANCE:
 {historical_context}
@@ -1570,33 +1644,32 @@ Based on this historical data and performance analysis, what trading action shou
                 else:
                     response_text = str(results)
                 logger.info(f"MLX Model Response (Observation): {response_text}")
-            elif self.model_provider == 'openrouter':
-                # Call OpenRouter API for observation
+            elif self.model_provider in ('openrouter', 'anthropic'):
+                # Call cloud LLM API (OpenRouter or Anthropic) for observation
                 start_time = time.time()
+                chat_fn = self.chat_with_anthropic if self.model_provider == 'anthropic' else self.chat_with_openrouter
                 try:
-                    response = self.chat_with_openrouter(
+                    response = chat_fn(
                         messages=[
                             {"role": "system", "content": "You are a trading assistant that helps users make trading decisions based on market data. You first use chain-of-draft reasoning with short steps, then provide a clear trading action."},
                             {"role": "user", "content": user_query}
                         ],
-                        timeout=90,  # 90 second timeout for trading decisions
-                        max_tokens=2000, # 2000 for OpenRouter Grok-4; 500 is suggested for fine-tuned custom chain-of-draft models
+                        timeout=90,
+                        max_tokens=2000,
                         temperature=0.6
                     )
-                    
+
                     response_text = response.get("message", {}).get("content", "")
-                    
-                    # Debug: Log full response length and first part
-                    logger.info(f"Full OpenRouter response length: {len(response_text)} characters")
+
+                    logger.info(f"Full {self.model_provider} response length: {len(response_text)} characters")
                     if len(response_text) > 100:
                         logger.info(f"Response preview: {response_text[:200]}...")
                     else:
                         logger.info(f"Full response: {response_text}")
-                    
-                    # Note: Don't truncate OpenRouter responses - they don't use RECOMMENDATION format
-                    logger.info(f"OpenRouter observation response received in {time.time() - start_time:.2f} seconds")
+
+                    logger.info(f"{self.model_provider} observation response received in {time.time() - start_time:.2f} seconds")
                 except Exception as e:
-                    logger.error(f"Error getting OpenRouter observation response: {e}")
+                    logger.error(f"Error getting {self.model_provider} observation response: {e}")
                     response_text = "ERROR: Model response timed out"
             else:
                 # Call Ollama with timeout protection for observation mode
@@ -1636,7 +1709,7 @@ Based on this historical data and performance analysis, what trading action shou
             print("----------------------------")
             
             # Extract trading decision - different parsing for different model types (observation mode)
-            if USE_MLX_MODEL or self.model_provider != 'openrouter':
+            if USE_MLX_MODEL or self.model_provider not in ('openrouter', 'anthropic'):
                 # Look for RECOMMENDATION pattern (MLX/Ollama format)
                 canary_match = re.search(r"RECOMMENDATION:\s+APE\s+(IN|OUT|NEUTRAL)(?:\s+([\d\.]+|part of|some)\s*(?:ETH)?)?", response_text)
             else:
@@ -1777,7 +1850,7 @@ Based on this historical data and performance analysis, what trading action shou
     
     def _generate_initial_strategy(self):
         """Generate an initial trading strategy based on accumulated observations"""
-        if not hasattr(self, 'ollama_client') and not hasattr(self, 'openrouter_client') and not USE_MLX_MODEL:
+        if not hasattr(self, 'ollama_client') and not hasattr(self, 'openrouter_client') and not hasattr(self, 'anthropic_client') and not USE_MLX_MODEL:
             return
         
         # Get market trends
@@ -1798,7 +1871,7 @@ Based on this historical data and performance analysis, what trading action shou
         
         # Prepare user query in the format of the trading data
         user_query = f"""Given ETH price is ${market_data["eth_price"]:.2f} with volume of {market_data.get("volume_eth_10m", 0.0):.2f} and volatility of {volatility:.4f}, 
-        recent price change of {price_change_ticks:.4f} ticks, and I currently hold {self.portfolio["ETH"]:.1f} ETH and {self.portfolio["USDC"]:.0f} USDC, 
+        recent price change of {price_change_ticks:.4f} ticks, and I currently hold {self.portfolio["ETH"]:.6f} ETH and {self.portfolio["USDC"]:.2f} USDC, 
         what trading action should I take on Uniswap?"""
 
         
@@ -1809,11 +1882,12 @@ Based on this historical data and performance analysis, what trading action shou
             if USE_MLX_MODEL:
                 # ... existing MLX model code ...
                 pass
-            elif self.model_provider == 'openrouter':
-                # Call OpenRouter API for strategy generation
+            elif self.model_provider in ('openrouter', 'anthropic'):
+                # Call cloud LLM API (OpenRouter or Anthropic) for strategy generation
                 start_time = time.time()
+                chat_fn = self.chat_with_anthropic if self.model_provider == 'anthropic' else self.chat_with_openrouter
                 try:
-                    response = self.chat_with_openrouter(
+                    response = chat_fn(
                         messages=[
                             {
                                 "role": "system",
@@ -1824,17 +1898,16 @@ Based on this historical data and performance analysis, what trading action shou
                                 "content": user_query
                             }
                         ],
-                        timeout=60,  # 60 second timeout for strategy generation
-                        max_tokens=2000,  # 2000 for OpenRouter Grok-4; 500 is suggested for fine-tuned custom chain-of-draft models
+                        timeout=60,
+                        max_tokens=2000,
                         temperature=0.6
                     )
-                    
+
                     strategy_text = response.get("message", {}).get("content", "")
-                    
-                    # Note: Don't truncate OpenRouter responses - they don't use RECOMMENDATION format
-                    logger.info(f"OpenRouter strategy generation completed in {time.time() - start_time:.2f} seconds")
+
+                    logger.info(f"{self.model_provider} strategy generation completed in {time.time() - start_time:.2f} seconds")
                 except Exception as e:
-                    logger.error(f"Error generating strategy via OpenRouter: {e}")
+                    logger.error(f"Error generating strategy via {self.model_provider}: {e}")
                     return
             else:
                 # Call Ollama with timeout protection
@@ -1878,7 +1951,7 @@ Based on this historical data and performance analysis, what trading action shou
             print("------------------------")
             
             # Extract strategy based on Canary words - only for MLX and Ollama models
-            if USE_MLX_MODEL or self.model_provider != 'openrouter':
+            if USE_MLX_MODEL or self.model_provider not in ('openrouter', 'anthropic'):
                 # Look for APE pattern (MLX/Ollama format)
                 canary_match = re.search(r"####\s+APE\s+(IN|OUT|NEUTRAL)", strategy_text)
             else:

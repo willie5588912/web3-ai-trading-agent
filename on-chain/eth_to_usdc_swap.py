@@ -366,6 +366,20 @@ pool_id = f"0x{calculated_pool_id}"
 print(f"\nUsing pool ID for transaction: {pool_id}")
 print(f"Uniswap info: https://info.uniswap.org/#/base/pools/{pool_id}")
 
+# Calculate slippage-protected minimum output
+SLIPPAGE_TOLERANCE = 0.01  # 1% slippage tolerance
+try:
+    state_view_for_slippage = w3.eth.contract(address=STATE_VIEW_CS, abi=STATE_VIEW_ABI)
+    slot0 = state_view_for_slippage.functions.getSlot0(f"0x{calculated_pool_id}").call()
+    sqrt_price_x96_val = slot0[0]
+    eth_price_usdc = (sqrt_price_x96_val / (2**96)) ** 2 / (10 ** (USDC_DECIMALS - ETH_DECIMALS))
+    estimated_usdc_out = float(amount_in / 10**ETH_DECIMALS) * eth_price_usdc
+    amount_out_min = Wei(int(estimated_usdc_out * (1 - SLIPPAGE_TOLERANCE) * 10**USDC_DECIMALS))
+    print(f"Estimated output: {estimated_usdc_out:.6f} USDC, min accepted (1% slippage): {amount_out_min / 10**USDC_DECIMALS:.6f} USDC")
+except Exception as e:
+    print(f"Warning: Could not calculate slippage protection, using 0: {e}")
+    amount_out_min = Wei(0)
+
 # Build the transaction
 try:
     # We'll use swap_exact_in_single for a direct ETH to USDC swap
@@ -378,7 +392,7 @@ try:
             pool_key=eth_usdc_pool_key,
             zero_for_one=True,  # ETH is token0, USDC is token1
             amount_in=amount_in,
-            amount_out_min=Wei(0),  # Setting min amount to 0 - in production set a reasonable slippage
+            amount_out_min=amount_out_min,
         )
         .take_all(USDC_ADDRESS_CS, Wei(0))
         .settle_all(ETH_ADDRESS_CS, amount_in)

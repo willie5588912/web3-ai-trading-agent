@@ -1,11 +1,15 @@
 import os
+from dotenv import load_dotenv
 
-# RPC URLs
+# Load .env file
+load_dotenv()
+
+# RPC URLs — read from environment variables
 BASE_RPC_URLS = [
-    "YOUR_CHAINSTACK_NODE_ENDPOINT",
-    "YOUR_CHAINSTACK_NODE_ENDPOINT",
+    os.environ.get("CHAINSTACK_HTTPS", "http://localhost:8545"),
 ]
-BASE_RPC_URL = BASE_RPC_URLS[0]  # Default RPC for backward compatibility
+BASE_RPC_URL = BASE_RPC_URLS[0]
+BASE_WSS_URL = os.environ.get("CHAINSTACK_WSS", "")
 
 # Model configuration - merging settings from both files
 OLLAMA_MODEL = os.environ.get("TRADING_MODEL", "qwen2.5:3b")
@@ -14,7 +18,7 @@ LOCAL_RPC_URL = "http://localhost:8545"
 
 # Trading Environment Configuration
 # Set to True for Foundry Anvil fork (safe testing), False for real BASE mainnet (real money!)
-USE_FORK = True  # ⚠️ DANGER: Set to False only when you want to trade with REAL funds
+USE_FORK = False  # ⚠️ DANGER: Set to False only when you want to trade with REAL funds
 
 # Uniswap V4 contracts on BASE
 # https://docs.uniswap.org/contracts/v4/deployments
@@ -43,39 +47,36 @@ BATCH_SIZE = 200
 # You can grab Ollama-ready models from https://ollama.com/library
 # The models listed are examples, adjust to what you have locally
 AVAILABLE_MODELS = {
+    'claude-haiku': {
+        'model': 'claude-haiku-4-5-20251001',
+        'context_capacity': 200000,
+        'provider': 'anthropic'
+    },
+    'claude-sonnet': {
+        'model': 'claude-sonnet-4-5-20250929',
+        'context_capacity': 200000,
+        'provider': 'anthropic'
+    },
     'qwen3b': {
         'model': 'qwen2.5:3b',
         'context_capacity': 32768,
         'provider': 'ollama'
     },
-    'qwen-trader': {  
-        'model': 'trader-qwen:latest',
-        'context_capacity': 32768,
-        'provider': 'ollama'
-    },
-    'fin-r1': { # https://huggingface.co/Mungert/Fin-R1-GGUF
-        'model': 'hf.co/Mungert/Fin-R1-GGUF',
-        'context_capacity': 32768,
-        'provider': 'ollama'
-    },
     'grok4': {
-        'model': 'x-ai/grok-4', # See https://openrouter.ai/x-ai/grok-4
-        'context_capacity': 256000,  # See https://openrouter.ai/x-ai/grok-4
-        'provider': 'openrouter'
-    },
-    'kimi-k2': {
-        'model': 'moonshotai/kimi-k2:free', # See https://openrouter.ai/moonshotai/kimi-k2:free
-        'context_capacity': 65536,  # See https://openrouter.ai/moonshotai/kimi-k2:free
+        'model': 'x-ai/grok-4',
+        'context_capacity': 256000,
         'provider': 'openrouter'
     },
 }
 
-# Model key from AVAILABLE_MODELS to be used with the agent
-# Use "grok4" for OpenRouter's Grok-4, "qwen3b" for local Ollama, etc.
-MODEL_KEY = "kimi-k2"
+# Model key — default to Claude Haiku (fast + cheap, good for 10s trading intervals)
+MODEL_KEY = "claude-haiku"
 
 OLLAMA_MODEL = AVAILABLE_MODELS[MODEL_KEY]['model']
 OLLAMA_URL = "http://localhost:11434"
+
+# Anthropic API key — read from environment
+ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
 
 # Model selection flag - set to False to use Ollama instead of MLX
 USE_MLX_MODEL = False
@@ -88,8 +89,8 @@ MLX_TEMPERATURE = 0.0  # Temperature setting for model inference
 # Trading parameters
 TRADE_INTERVAL = 10  # 10 seconds between trade decisions; also make sure your MODEL_KEY can handle the response window
 
-# Private key for your trading account
-PRIVATE_KEY = "YOUR_PRIVATE_KEY"
+# Private key — read from environment variable (NEVER hardcode)
+PRIVATE_KEY = os.environ.get("METAMASK_PRIVATE_KEY", "")
 
 # Strategy parameters
 MIN_STRATEGY_DURATION = 30 * 60  # 30 minutes minimum
@@ -173,4 +174,4 @@ QUICK_TEST_GAN_CONFIG = {
 # Global quick test mode flag
 QUICK_TEST_MODE = False  # Set to True to enable quick test mode by default
 
-OPENROUTER_API_KEY = "YOUR_OPENROUTER_API_KEY"
+OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "")

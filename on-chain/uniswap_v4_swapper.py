@@ -525,7 +525,7 @@ class UniswapV4Swapper:
                         pool_key=self.eth_usdc_pool_key,
                         zero_for_one=False,  # USDC to ETH (token1 to token0)
                         amount_in=Wei(amount_in),
-                        amount_out_min=Wei(0),
+                        amount_out_min=min_eth_out_wei,
                     )
                     .take_all(self.eth_address_cs, Wei(0))
                     .settle_all(self.usdc_address_cs, Wei(amount_in))

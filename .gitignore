@@ -1,0 +1,10 @@
+.env
+.env.*
+.venv/
+__pycache__/
+*.pyc
+off-chain/data/
+off-chain/models/
+off-chain/checkpoints/
+results/
+*.gguf

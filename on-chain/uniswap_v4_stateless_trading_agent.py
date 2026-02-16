@@ -20,7 +20,10 @@ from rich.table import Table
 from rich.panel import Panel
 from rich import print as rprint
 from decimal import Decimal
-import ollama
+try:
+    import ollama
+except ImportError:
+    ollama = None
 from datetime import datetime
 from rich import box
 import concurrent.futures
@@ -126,10 +129,10 @@ class UniswapV4TradingAgent:
             
             # Check connection
             if not self.w3.is_connected():
-                logger.error(f"Could not connect to {environment} at {rpc_url}")
-                raise ConnectionError(f"Could not connect to {environment} at {rpc_url}")
-                
-            logger.info(f"Connected to {environment}: {rpc_url}")
+                logger.error(f"Could not connect to {environment}")
+                raise ConnectionError(f"Could not connect to {environment}")
+
+            logger.info(f"Connected to {environment}: {rpc_url.split('/')[2] if '/' in rpc_url else rpc_url}")
             logger.info(f"Current block number: {self.w3.eth.block_number}")
         except Exception as e:
             logger.error(f"Error initializing Web3: {e}")
@@ -352,12 +355,13 @@ class UniswapV4TradingAgent:
                 
             # Calculate block range (approximately 2 seconds per block)
             current_block = self.w3.eth.block_number
-            # Use 150 blocks for faster processing
+            # Look back ~5 minutes (150 blocks at 2s/block)
             start_block = max(0, current_block - 150)
             end_block = current_block  # End block is the current block
-            
-            # Use a small block range for faster processing
-            block_chunk_size = 150
+
+            # Use small chunks to stay within RPC provider block range limits
+            # (Chainstack free tier limits to ~10 blocks per get_logs call)
+            block_chunk_size = 10
             
             # Get the pool ID from our swapper
             pool_id = self.swapper.pool_id
@@ -1116,7 +1120,7 @@ REASONING: <your detailed reasoning for the decision>
         environment = "Foundry Anvil fork" if USE_FORK else "BASE mainnet"
         
         console.print(Panel(
-            f"Uniswap v4 Trading Agent\nModel: {OLLAMA_MODEL}\nModel Key: {MODEL_KEY}\nEnvironment: {environment}\nEthereum node: {rpc_url}\nAccount: {self.address}\nTarget ETH Allocation: {self.target_eth_allocation:.2%}",
+            f"Uniswap v4 Trading Agent\nModel: {OLLAMA_MODEL}\nModel Key: {MODEL_KEY}\nEnvironment: {environment}\nEthereum node: {rpc_url.split('/')[2] if '/' in rpc_url else rpc_url}\nAccount: {self.address}\nTarget ETH Allocation: {self.target_eth_allocation:.2%}",
             title="🤖 Trading Bot Initialized",
             border_style="blue"
         ))

@@ -61,7 +61,7 @@ class UniswapV4DataCollector:
                 
                 # Test connection
                 self.w3.eth.block_number
-                print(f"Successfully connected to Base network using {rpc_url}")
+                print(f"Successfully connected to Base network using {rpc_url.split('/')[2] if '/' in rpc_url else rpc_url}")
                 break
             except Exception as e:
                 retry_count += 1
@@ -72,7 +72,7 @@ class UniswapV4DataCollector:
                     raise Exception(f"Failed to connect to any Base network RPC after {MAX_RETRIES * len(config.BASE_RPC_URLS)} attempts")
                 
                 delay = min(BASE_RETRY_DELAY * (retry_count % MAX_RETRIES + 1), MAX_RETRY_DELAY)
-                print(f"Connection to {rpc_url} failed: {str(e)}")
+                print(f"Connection to RPC endpoint failed: {str(e)}")
                 print(f"Trying next endpoint in {delay} seconds... (Attempt {retry_count})")
                 time.sleep(delay)
 
