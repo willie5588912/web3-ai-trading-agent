@@ -1,0 +1,27 @@
+{
+  "env": {
+    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"
+  },
+  "permissions": {
+    "deny": [
+      "Read(.env)",
+      "Read(./.env)",
+      "Read(*.env)",
+      "Read(**/.env)",
+      "Read(./.env.*)",
+      "Read(//Users/weishih/flash-site/web3-ai-trading-agent/.env)",
+      "Read(//Users/weishih/flash-site/.env)",
+      "Bash(**/.env*)",
+      "Bash(*cat*.env*)",
+      "Bash(*ANTHROPIC*)",
+      "Bash(*PRIVATE_KEY*)",
+      "Bash(*CHAINSTACK*)",
+      "Bash(*printenv*)",
+      "Bash(*echo*KEY*)",
+      "Bash(*echo*ENV*)"
+    ]
+  },
+  "enabledPlugins": {
+    "scheduler@claude-scheduler": true
+  }
+}

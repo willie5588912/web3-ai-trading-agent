@@ -964,24 +964,38 @@ REASONING: <your detailed reasoning incorporating market data, sentiment, news, 
             if result["success"]:
                 # Update portfolio with actual values
                 self.portfolio = self.get_actual_balances()
-                
+
                 # Calculate the actual amount received
                 if trade_type == "ETH_TO_USDC":
                     amount_in = result["eth_spent"]
                     amount_out = result["usdc_received"]
+
+                    # Fallback: if swapper reported 0 due to RPC lag, use agent's balance diffs
+                    if amount_in == 0 and amount_out == 0:
+                        amount_in = eth_balance_before - self.portfolio["ETH"]
+                        amount_out = self.portfolio["USDC"] - usdc_balance_before
+                        if amount_in > 0 and amount_out > 0:
+                            logger.info(f"Recalculated from balance diffs: {amount_in:.8f} ETH -> {amount_out:.6f} USDC")
+
                     print(f"Transaction sent: {result['tx_hash']}")
                     print("Transaction successful!")
                 else:  # USDC_TO_ETH
                     amount_in = result["usdc_spent"]
-                    # Use pure_eth_received if available (includes gas cost adjustment)
                     amount_out = result.get("eth_received", 0)
                     pure_amount = result.get("pure_eth_received", amount_out)
                     gas_cost = result.get("gas_cost_eth", 0)
-                    
+
+                    # Fallback: if swapper reported 0 due to RPC lag, use agent's balance diffs
+                    if amount_in == 0 and amount_out == 0:
+                        amount_in = usdc_balance_before - self.portfolio["USDC"]
+                        amount_out = self.portfolio["ETH"] - eth_balance_before
+                        if amount_in > 0 and amount_out > 0:
+                            logger.info(f"Recalculated from balance diffs: {amount_in:.6f} USDC -> {amount_out:.8f} ETH")
+
                     print(f"Transaction sent: {result['tx_hash']}")
                     print("Transaction successful!")
                     print(f"Gas cost: {gas_cost:.8f} ETH")
-                    
+
                     # If we have the pure amount, show both
                     if "pure_eth_received" in result:
                         print(f"ETH received (before gas): {result['pure_eth_received']:.8f} ETH")
@@ -1111,20 +1125,22 @@ REASONING: <your detailed reasoning incorporating market data, sentiment, news, 
         console.print(portfolio_table)
         console.print(market_table)
         
-        # Print trade history
+        # Print trade history (skip trades with 0 amounts)
         if self.trade_history:
-            # Format trade history
             trade_lines = []
-            for i, trade in enumerate(self.trade_history[-5:]):  # Show last 5 trades
+            valid_trades = [t for t in self.trade_history if t.get("amount_in", 0) > 0 or t.get("status") == "failed"]
+            for i, trade in enumerate(valid_trades[-5:]):  # Show last 5 valid trades
                 timestamp = datetime.fromtimestamp(trade["timestamp"]).strftime('%Y-%m-%d %H:%M:%S')
+                status_tag = " [FAILED]" if trade.get("status") == "failed" else ""
                 if trade["trade_type"] == "ETH_TO_USDC":
-                    line = f"Trade {i+1}: ETH→USDC | {trade['amount_in']:.4f} ETH → {trade['amount_out']:.2f} USDC | {timestamp}"
+                    line = f"Trade {i+1}: ETH→USDC | {trade['amount_in']:.4f} ETH → {trade['amount_out']:.2f} USDC | {timestamp}{status_tag}"
                 else:
-                    line = f"Trade {i+1}: USDC→ETH | {trade['amount_in']:.2f} USDC → {trade['amount_out']:.6f} ETH | {timestamp}"
+                    line = f"Trade {i+1}: USDC→ETH | {trade['amount_in']:.2f} USDC → {trade['amount_out']:.6f} ETH | {timestamp}{status_tag}"
                 trade_lines.append(line)
-            
-            trade_panel = Panel("\n".join(trade_lines), title=f"Recent Trade History ({len(self.trade_history)} total)", border_style="green")
-            console.print(trade_panel)
+
+            if trade_lines:
+                trade_panel = Panel("\n".join(trade_lines), title=f"Recent Trade History ({len(valid_trades)} total)", border_style="green")
+                console.print(trade_panel)
     
     def run(self, iterations=None, delay=TRADE_INTERVAL):
         """

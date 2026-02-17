@@ -10,6 +10,7 @@ from web3.types import Wei
 from eth_abi import encode
 from uniswap_universal_router_decoder import RouterCodec
 import logging
+import time
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
@@ -392,10 +393,13 @@ class UniswapV4Swapper:
             # Check if transaction was successful
             if receipt['status'] == 1:
                 logger.info("Transaction successful!")
-                
+
+                # Wait for RPC to reflect new state before reading balances
+                time.sleep(3)
+
                 # Get balances after swap
                 balances_after = self.get_balances()
-                
+
                 # Calculate amounts
                 eth_spent = balances_before["ETH"] - balances_after["ETH"]
                 usdc_received = balances_after["USDC"] - balances_before["USDC"]
@@ -466,7 +470,6 @@ class UniswapV4Swapper:
             min_eth_out_wei = Wei(int(min_eth_out * 10**18))
             
             # Set up Permit2 approvals for USDC (Universal Router uses Permit2 for token transfers)
-            import time as _time
             try:
                 nonce = self.w3.eth.get_transaction_count(self.address)
 
@@ -502,7 +505,7 @@ class UniswapV4Swapper:
                 p2_amount, p2_expiration, p2_nonce = self.permit2_contract.functions.allowance(
                     self.address, self.usdc_address_cs, self.universal_router_cs
                 ).call()
-                current_time = int(_time.time())
+                current_time = int(time.time())
 
                 if p2_amount < amount_in or p2_expiration < current_time:
                     logger.info(f"Setting Permit2 allowance for Universal Router. Current: {p2_amount}, Exp: {p2_expiration}, Needed: {amount_in}")
@@ -531,7 +534,7 @@ class UniswapV4Swapper:
                     if receipt['status'] != 1:
                         raise Exception("Permit2 approval to Universal Router failed!")
                     logger.info("Permit2 allowance for Universal Router set successfully")
-                    _time.sleep(2)  # Wait for RPC to reflect the new Permit2 allowance
+                    time.sleep(2)  # Wait for RPC to reflect the new Permit2 allowance
                 else:
                     logger.info(f"Permit2 allowance already sufficient (amount: {p2_amount}, expires: {p2_expiration})")
             except Exception as e:
@@ -620,7 +623,10 @@ class UniswapV4Swapper:
                         "error": "Transaction failed",
                         "receipt": receipt
                     }
-                
+
+                # Wait for RPC to reflect new state before reading balances
+                time.sleep(3)
+
                 # Check balances after swap
                 balances_after = self.get_balances()
                 
